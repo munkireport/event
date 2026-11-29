@@ -1,5 +1,7 @@
 {
   "event": "Event",
   "event_plural": "Events",
-  "widget_title": "Recently generated events"
+  "widget_title": "Recently generated events",
+  "filter_show_all": "Show all events, including network -100* noise.",
+  "filter_hide_100x": "Hide events that are only -100* network noise."
 }

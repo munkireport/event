@@ -21,6 +21,7 @@ $this->view('listings/default',
     [
       "column" => "event.type",
       "i18n_header" => "type",
+      "formatter" => "eventTypeLabel",
     ],
     [
       "column" => "event.module",

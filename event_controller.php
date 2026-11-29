@@ -11,7 +11,7 @@ use Symfony\Component\Yaml\Yaml;
 class Event_controller extends Module_controller
 {
     private $conf;
-
+    
     public function __construct()
     {
         if (! $this->authorized()) {
@@ -38,31 +38,30 @@ class Event_controller extends Module_controller
     {
         echo "You've loaded the Event module!";
     }
-
+    
     private function hasFilter()
     {
         return array_key_exists('filter', $this->conf) && 
             is_array($this->conf['filter']);
     }
-
+    
     private function createFilter($query, $filter)
     {
-      foreach ($filter as $module => $types) {
-        if($types){
-          $where[] = ['module', $module];
-          foreach ($types as $type) {
-            $where[] = ['type', '<>', $type];
-          }
-          $query->where(function($query) use ($where){
-            $query->where($where);
-          }, NULL, NULL, 'AND NOT'); // <- little hack to get NOT (Subquery)
+        foreach ($filter as $module => $types) {
+            if (is_array($types) && count($types)) {
+                // Exclude only the configured types for this module.
+                // Keep rows from other modules and non-filtered types.
+                $query->where(function ($query) use ($module, $types) {
+                    $query->where('module', '<>', $module)
+                        ->orWhereNotIn('type', $types);
+                });
+            } else {
+                // Empty type list means exclude the whole module.
+                $query->where('module', '<>', $module);
+            }
         }
-        else{
-          $query->where('module', '<>', $module);
-        }
-      }
 
-      return $query;
+        return $query;
     }
 
     /**
@@ -72,25 +71,36 @@ class Event_controller extends Module_controller
      **/
     public function get($limit = 0)
     {
+        // Cap widget payload size; path segment is untrusted.
+        $limit = (int) $limit;
+        if ($limit < 0) {
+            $limit = 0;
+        } elseif ($limit > 200) {
+            $limit = 200;
+        }
+
         $queryobj = Event_model::select(
                 'event.serial_number', 'module', 'type', 'msg', 'data',
-                'event.timestamp', 'machine.computer_name'
+                'event.timestamp', 'machine.computer_name',
+                // One join avoids N client round-trips for -100x filter details.
+                'munkireport.error_json as munkireport_error_json',
+                'munkireport.warning_json as munkireport_warning_json'
             )
             ->join('machine', 'machine.serial_number', '=', 'event.serial_number')
-            ->whereIn('type', ["danger", "info", "success", "warning"])
+            ->leftJoin('munkireport', 'munkireport.serial_number', '=', 'event.serial_number')
             ->filter()
             ->orderBy('event.timestamp', 'desc');
-        if($limit){
+        if ($limit) {
             $queryobj->limit($limit);
         }
-        if($this->hasFilter()){
-          $this->createFilter($queryobj, $this->conf['filter']);
+        if ($this->hasFilter()) {
+            $this->createFilter($queryobj, $this->conf['filter']);
         }
         // dumpQuery($queryobj);
         $obj = new View();
         $obj->view('json', [
           'msg' => [
-            'error' => '', 
+            'error' => '',
             'items' => $queryobj->get()->toArray(),
           ]
         ]);
