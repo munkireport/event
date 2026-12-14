@@ -81,13 +81,10 @@ class Event_controller extends Module_controller
 
         $queryobj = Event_model::select(
                 'event.serial_number', 'module', 'type', 'msg', 'data',
-                'event.timestamp', 'machine.computer_name',
-                // One join avoids N client round-trips for -100x filter details.
-                'munkireport.error_json as munkireport_error_json',
-                'munkireport.warning_json as munkireport_warning_json'
+                'event.timestamp', 'machine.computer_name'
             )
             ->join('machine', 'machine.serial_number', '=', 'event.serial_number')
-            ->leftJoin('munkireport', 'munkireport.serial_number', '=', 'event.serial_number')
+            ->whereIn('type', ["danger", "info", "success", "warning"])
             ->filter()
             ->orderBy('event.timestamp', 'desc');
         if ($limit) {
