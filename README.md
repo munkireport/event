@@ -3,7 +3,7 @@ Event module
 
 Provides client messages which can come from report_broken_client or other scripts
 
-The table provides the following information:
+## Table Schema
 
 * type (string) Use one of 'danger', 'warning', 'info' or 'success'
 * module (string) The name of the reporting module
@@ -41,8 +41,8 @@ This will filter out all `diskreport` messages
 filter:
     diskreport:
     munkireport:
-      - warnings
+      - warning
 ```
-This will also filter out all `munkireport` messages of the type `warnings`
+This will also filter out all `munkireport` messages of the type `warning`
 
 The available types for filtering are `danger`, `warning`, `success` and `info`.

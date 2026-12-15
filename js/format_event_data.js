@@ -11,6 +11,39 @@ var eventMessageCombined = function(colNumber, row){
     $('td:eq('+(colNumber+2)+')', row).hide();
 }
 
+var eventTypeLabel = function(colNumber, row){
+  var typeCell = $('td:eq('+colNumber+')', row);
+  var eventType = $.trim(typeCell.text()).toLowerCase();
+  var classMap = {
+    danger: 'danger',
+    error: 'danger',
+    critical: 'danger',
+    warning: 'warning',
+    warn: 'warning',
+    info: 'info',
+    notice: 'info',
+    success: 'success',
+    ok: 'success'
+  };
+  var labelClass = classMap[eventType] || 'default';
+  var labelText = $.trim(typeCell.text()) || i18n.t('unknown');
+
+  typeCell
+    .empty()
+    .append($('<span class="label label-'+labelClass+'">').text(labelText));
+}
+
+// Parse event.data JSON safely — malformed JSON must not break listing formatters.
+// Do not name this parseEventData: messages_widget.php defines parseEventData(item)
+// and would overwrite this when both scripts load on the dashboard.
+var safeParseEventJson = function(raw){
+  try {
+    return JSON.parse(raw || '{}');
+  } catch (e) {
+    return {};
+  }
+}
+
 // Format event data
 var formatEventData = function(item){
   
@@ -19,14 +52,12 @@ var formatEventData = function(item){
   if(item.module == 'munkireport' || item.module == 'managedinstalls'){
     item.tab = '#tab_munki';
     item.module = '';
-    item.data = item.data || '{}';
-    item.msg = i18n.t(item.msg, JSON.parse(item.data));
+    item.msg = i18n.t(item.msg, safeParseEventJson(item.data));
   }
   else if(item.module == 'diskreport'){
     item.tab = '#tab_storage-tab';
     item.module = '';
-    item.data = item.data || '{}';
-    item.msg = i18n.t(item.msg, JSON.parse(item.data));
+    item.msg = i18n.t(item.msg, safeParseEventJson(item.data));
   }
   else if(item.module == 'reportdata'){
     item.msg = i18n.t(item.msg);
@@ -34,11 +65,11 @@ var formatEventData = function(item){
   else if(item.module == 'certificate'){
     item.tab = '#tab_certificate-tab';
     item.module = '';
-    item.data = item.data || '{}';
-    var parsedData = JSON.parse(item.data);
+    var parsedData = safeParseEventJson(item.data);
     // Convert unix timestamp to relative time
-    parsedData.moment = moment(parsedData.timestamp * 1000).fromNow();
-    // console.log(parsedData)
+    if (parsedData.timestamp) {
+      parsedData.moment = moment(parsedData.timestamp * 1000).fromNow();
+    }
     item.msg = i18n.t(item.msg, parsedData);
   }
 }

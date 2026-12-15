@@ -16,75 +16,76 @@
 $(document).on('appUpdate', function(){
 
     var list = $('#events-widget div.scroll-box'),
-        update_time = function(){
-            $( "time" ).each(function( index ) {
-                var date = new Date($(this).attr('datetime') * 1000);
-                $(this).text(moment(date).fromNow());
-            });
-        },
-        get_module_item  = function(item){
+        get_module_item = function(item){
             formatEventData(item);
 
-            // Get event values from JSON
-            var url = appUrl+'/clients/detail/'+item.serial_number+item.tab,
-                date = new Date(item.timestamp * 1000);
-
-            // Set icons from JSON
-            if (item.type == "danger"){
-                icon = '<i class="text-danger fa fa-times-circle"></i> '
+            // Whitelist type → icon (do not interpolate untrusted item.type into HTML)
+            var icon;
+            if (item.type == "danger") {
+                icon = '<i class="text-danger fa fa-times-circle"></i> ';
             } else if (item.type == "warning") {
-                icon = '<i class="text-warning fa fa-warning"></i> '
+                icon = '<i class="text-warning fa fa-warning"></i> ';
             } else if (item.type == "success") {
-                icon = '<i class="text-success fa fa-check-circle"></i> '
+                icon = '<i class="text-success fa fa-check-circle"></i> ';
             } else {
-                icon = '<i class="text-info fa fa-info-circle"></i> '
+                icon = '<i class="text-info fa fa-info-circle"></i> ';
             }
+
+            var url = appUrl + '/clients/detail/' + item.serial_number + item.tab,
+                date = moment(item.timestamp * 1000);
 
             return $('<a class="list-group-item">')
                         .attr('href', url)
                         .append($('<span class="pull-right" style="padding-left: 10px">')
-                            .text(moment(date).fromNow())
-
+                            .attr('data-toggle', 'tooltip')
+                            .attr('data-placement', 'top')
+                            .attr('data-container', 'body')
+                            .attr('title', date.format('llll'))
+                            .text(date.fromNow())
                         )
                         .append(icon)
                         .append($('<span>').text(item.computer_name))
                         .append($('<span class="hidden-xs"> | </span>'))
                         .append($('<br class="visible-xs-inline">'))
-                        .append($('<span>').text(item.module + ' '+item.msg))
-            // return '<a class="list-group-item" href="'+url+'">'+
-            //         '<span class="pull-right" style="padding-left: 10px">'++'</span>'+
-            //         icon+item.computer_name+'<span class="hidden-xs"> | </span><br class="visible-xs-inline">'+
-            //         item.module + ' '+item.msg+'</a>'
+                        .append($('<span>').text(item.module + ' ' + item.msg));
         };
 
-    $.getJSON( appUrl + '/module/event/get/50') // TODO make this configurable
-    .done(function( data ) {
+    $.getJSON(appUrl + '/module/event/get/50') // TODO make this configurable
+    .done(function(data) {
 
-        if(data.error) {
-            alert(data.error)
-            if(data.reload)
-            {
+        if (data.error) {
+            alert(data.error);
+            if (data.reload) {
                 location.reload();
             }
         }
+        list.find('[data-toggle="tooltip"]').each(function() {
+            var $el = $(this);
+            if ($el.data('bs.tooltip')) {
+                $el.tooltip('destroy');
+            }
+        });
         list.empty();
 
-        var arrayLength = data.items.length
-        if (arrayLength) {
-            for (var i = 0; i < arrayLength; i++) {
-                list.append(get_module_item(data.items[i]));
+        var items = data.items || [];
+        if (items.length) {
+            for (var i = 0; i < items.length; i++) {
+                list.append(get_module_item(items[i]));
             }
-
-            update_time();
+            list.find('[data-toggle="tooltip"]').tooltip({
+                placement: 'top',
+                container: 'body',
+                trigger: 'hover'
+            });
         } else {
             list.append('<span class="list-group-item">No messages</span>');
         }
 
-    }).fail(function( jqxhr, textStatus, error ) {
+    }).fail(function(jqxhr, textStatus, error) {
         list.empty();
         var err = textStatus + ", " + error;
         list.append('<span class="list-group-item list-group-item-danger">'+
-            "Request Failed: " + err+'</span>')
+            "Request Failed: " + err + '</span>');
     });
 });
 </script>
